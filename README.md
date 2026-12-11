@@ -11,6 +11,15 @@ streamlit run main_page.py
 
 En Streamlit Cloud el fichero principal es `main_page.py`.
 
+## Pruebas
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Cubren la lógica sin red (`luna`, `alertas`, `hidrologico`). Los fallos de las fuentes externas, además de avisar en pantalla, se registran con `logging` (nivel WARNING y traza) en la consola de Streamlit.
+
 ## Estructura
 
 | Ruta | Qué hay |
@@ -44,6 +53,7 @@ En Streamlit Cloud el fichero principal es `main_page.py`.
 | `meteodash/horas_auroras.py`, `horas_auroras.js`, `horas_auroras.css` | Auroras hora a hora: probabilidad, Kp y nubosidad con las noches sombreadas y un cursor que da, para cada hora, sus valores, el factor que más resta y los seis factores de la puntuación |
 | `meteodash/ovalo_auroral.py`, `ovalo_auroral.js`, `ovalo_auroral.css` | Globo del óvalo auroral (MapLibre): probabilidad OVATION de la próxima hora, día y noche de ese momento y el valor de cada celda bajo el ratón |
 | `meteodash/selector_punto.py` | Mapa de la página «Cualquier punto»: se elige un punto de Europa y el ensemble a 48 h que le toca (PE-AROME en su dominio, Met Office en Gran Bretaña e Irlanda e ICON-EU en el resto) |
+| `tests/` | Pruebas con pytest de la lógica sin red |
 | `datos/` | Históricos diarios de AEMET, solo lectura (Retiro desde 1950, Ávila desde 1990; se actualizan con `actualizar_historicos.py`) |
 | `datos/bandas/` | Rangos habituales de máxima y mínima por día del año de las páginas sin histórico; la primera línea de cada CSV dice de qué estación, periodo y fuente salen |
 

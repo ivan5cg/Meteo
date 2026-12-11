@@ -1,5 +1,6 @@
 """Página de previsión de una ciudad, montada según las fuentes de datos que tenga configuradas."""
 
+import logging
 from dataclasses import dataclass
 
 import numpy as np
@@ -24,6 +25,8 @@ from .meteograma import meteograma
 from .observaciones import Estacion, cardinal, cargar_observaciones, descargar_en, temperatura_actual_y_ayer
 from .radar import render_radar
 from .sol import sol_hoy
+
+_log = logging.getLogger(__name__)
 
 MESES_NIEVE = {11, 12, 1, 2, 3, 4}
 
@@ -214,6 +217,7 @@ def mostrar_resumen_mensual(ciudad, ahora, datos_hist):
     try:
         publicado = get_resumen_mensual(ciudad.estacion_aemet, ahora.year)
     except Exception:
+        _log.warning("AEMET: sin resumen mensual de %s", ciudad.estacion_aemet, exc_info=True)
         st.caption("No se ha podido consultar el resumen mensual de AEMET.")
         return False
     if publicado is None:
@@ -455,6 +459,7 @@ def render_48h(ciudad, titulo=None):
                 run, arome = get_ensemble_48h(ciudad.lat, ciudad.lon, ciudad.tz, tuple(variables), ciudad.ensemble,
                                               ciudad.elevacion)
         except Exception:
+            _log.warning("Sin ensemble %s a 48 h de %s", nombre, ciudad.nombre, exc_info=True)
             st.error(f"No se ha podido descargar el ensemble {nombre} (Open-Meteo). Prueba a recargar en unos minutos.")
             _avisos(ciudad, ahora, hueco_avisos)
             return
@@ -464,6 +469,7 @@ def render_48h(ciudad, titulo=None):
             with st.spinner("Descargando el ensemble AROME de Meteociel…", show_time=True):
                 run, arome = get_ensemble_arome(ciudad.lat, ciudad.lon, ciudad.tz, variables)
         except Exception:
+            _log.warning("Sin ensemble AROME de %s", ciudad.nombre, exc_info=True)
             st.error("No se ha podido descargar el ensemble AROME de Meteociel. Prueba a recargar en unos minutos.")
             _avisos(ciudad, ahora, hueco_avisos)
             return
@@ -659,6 +665,7 @@ def render_medio(ciudad, titulo=None):
         with st.spinner(f"Descargando el ensemble {nombre}…", show_time=True):
             completo = get_ensemble(ciudad.lat, ciudad.lon, ciudad.tz, modelo, ciudad.elevacion)
     except Exception:
+        _log.warning("Sin ensemble %s de %s", nombre, ciudad.nombre, exc_info=True)
         completo = None
         st.warning(f"No se ha podido descargar el ensemble {nombre} de Open-Meteo.")
     if completo:
@@ -760,6 +767,7 @@ def _avisos(ciudad, ahora, hueco):
         try:
             vigentes = avisos_vigentes(ciudad.pais, ciudad.zonas_aviso, ahora, ciudad.punto_avisos)
         except Exception:
+            _log.warning("Sin avisos oficiales de %s", ciudad.nombre, exc_info=True)
             fuente = "NWS" if ciudad.pais == NWS else "Meteoalarm"
             st.caption(f"No se han podido consultar los avisos oficiales ({fuente}).")
         else:

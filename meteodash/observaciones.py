@@ -6,6 +6,7 @@ que la estación no mide queda en NaN.
 """
 
 import io
+import logging
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 
@@ -15,6 +16,8 @@ import streamlit as st
 
 from .aemet import get_aemet_horario
 from .fuentes import descargar
+
+_log = logging.getLogger(__name__)
 
 HORAS = 30  # algo más de 24 h, para tener la temperatura de ayer a esta hora
 ANTIGUEDAD_MAXIMA = pd.Timedelta(hours=3)  # una observación más antigua ya no es la actual
@@ -277,7 +280,7 @@ def _combinar(estaciones, tz):
         try:
             tablas.append(REDES[estacion.red][1](estacion.codigo).tz_convert(tz))
         except Exception:
-            pass
+            _log.warning("Observaciones %s %s: no disponibles", estacion.red, estacion.codigo, exc_info=True)
     if not tablas:
         return None, True
 
