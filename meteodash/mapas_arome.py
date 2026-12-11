@@ -8,6 +8,7 @@ cambiar de hora o de punto no recarga la página.
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
+import logging
 from pathlib import Path
 import threading
 import time
@@ -17,6 +18,8 @@ import pandas as pd
 import streamlit as st
 
 from .fuentes import MODOS_AROME, RUNS_AROME, get_last_run, leer_tabla_meteociel, url_arome
+
+_log = logging.getLogger(__name__)
 
 MAX_WORKERS = 3
 REQUEST_PAUSE = 0.15
@@ -169,7 +172,7 @@ def _download_field(state, key, download, mode, run, points):
                 try:
                     frames.append(future.result())
                 except Exception:
-                    pass
+                    _log.warning("Mapa AROME: falla un punto de la rejilla", exc_info=True)
                 download.done += 1
         if not frames:
             raise RuntimeError("Meteociel no ha devuelto datos para ningún punto de la rejilla")
@@ -180,6 +183,7 @@ def _download_field(state, key, download, mode, run, points):
             state["grids"][key] = field
             del state["downloads"][key]
     except Exception as error:
+        _log.warning("Mapa AROME: falla la descarga de la rejilla", exc_info=True)
         download.error = str(error)
 
 
@@ -244,6 +248,7 @@ def render_arome_maps(location):
     try:
         run, run_start = get_last_run(url_arome(center_lat, center_lon, MODOS_AROME["temperatura"]), RUNS_AROME, TZ)
     except Exception:
+        _log.warning("Mapa AROME: sin pasada disponible", exc_info=True)
         st.error("No se ha podido obtener una pasada AROME disponible en Meteociel. Prueba a recargar en unos minutos.")
         return
 

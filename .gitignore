@@ -9,3 +9,4 @@ __pycache__/
 borradores/
 *.ipynb
 .ipynb_checkpoints/
+.pytest_cache/

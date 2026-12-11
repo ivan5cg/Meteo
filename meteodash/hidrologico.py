@@ -4,6 +4,7 @@ Sale del histórico diario de AEMET de la ciudad y, para los días que aún no t
 """
 
 import calendar
+import logging
 
 import pandas as pd
 import streamlit as st
@@ -12,6 +13,8 @@ from . import tarjetas, visor
 from .aemet_opendata import NORMAL_DESDE, NORMAL_HASTA, get_lluvia_reciente, hay_clave
 from .estilo import AZUL, ROJO
 from .fuentes import get_lluvia_diaria
+
+_log = logging.getLogger(__name__)
 
 MESES_HIDROLOGICOS = [10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 FALTAN_MAX = 10  # días sin dato con los que un año aún cuenta para el rango habitual
@@ -91,6 +94,7 @@ def lluvia_diaria(ciudad, ahora):
     try:
         reciente = get_lluvia_reciente(ciudad.estacion_aemet, f"{desde:%Y-%m-%d}")
     except Exception:
+        _log.warning("AEMET OpenData: sin lluvia reciente de %s", ciudad.estacion_aemet, exc_info=True)
         return lluvia, False
     reciente = reciente[reciente.index > lluvia.index[-1]]
     return pd.concat([lluvia, reciente]), not reciente.empty

@@ -1,6 +1,7 @@
 """Descarga y preparación de datos: Meteociel (PE-AROME), Open-Meteo (ensembles y deterministas) e históricos."""
 
 from concurrent.futures import ThreadPoolExecutor
+import logging
 import threading
 
 import pandas as pd
@@ -8,6 +9,8 @@ import requests
 import streamlit as st
 from bs4 import BeautifulSoup
 from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
+
+_log = logging.getLogger(__name__)
 
 USER_AGENT = {"User-Agent": "Mozilla/5.0 (Meteo Dash; Streamlit)"}
 
@@ -64,6 +67,7 @@ def o_none(funcion, *args):
     try:
         return funcion(*args)
     except Exception:
+        _log.warning("Falla la fuente secundaria %s%s", getattr(funcion, "__name__", funcion), args, exc_info=True)
         return None
 
 
@@ -118,6 +122,7 @@ def get_last_run(url, runs, tz="Europe/Madrid"):
         try:
             first_index_run = tabla.result().index[0]
         except Exception:
+            _log.warning("Meteociel: sin tabla del pase %s UTC (%s)", run, url, exc_info=True)
             continue
 
         if first_index_run > first_index:
@@ -338,7 +343,7 @@ def get_ensemble_48h(lat, lon, tz, variables, origen, elevacion=None):
             run = pd.Timestamp(descargar(f"https://ensemble-api.open-meteo.com/data/{config['meta']}/static/meta.json")
                                .json()["last_run_initialisation_time"], unit="s", tz="UTC")
         except Exception:
-            pass
+            _log.warning("Open-Meteo: sin meta.json del ensemble %s", config["meta"], exc_info=True)
     elif not completos["temperatura"].empty:
         run = completos["temperatura"].index[-1].tz_convert("UTC") - pd.Timedelta(hours=config["horizonte"])
     return run, datos

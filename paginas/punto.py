@@ -5,11 +5,15 @@ e Irlanda) o del ICON-EU (ver selector_punto.ensemble_del_punto).
 El punto elegido se guarda en la URL (?lat=..&lon=..), así que se puede guardar en favoritos o compartir.
 """
 
+import logging
+
 import streamlit as st
 
 from meteodash.ciudad import Ciudad, render_pagina
 from meteodash.fuentes import ENSEMBLES_48H, buscar_lugares, get_nombre_lugar, get_zona_horaria
 from meteodash.selector_punto import DOMINIO_EUROPA, dentro_de_europa, ensemble_del_punto, selector_punto
+
+_log = logging.getLogger(__name__)
 
 
 def elegir(lat, lon, nombre=None, tz=None):
@@ -41,6 +45,7 @@ if busqueda:
     try:
         lugares = [l for l in buscar_lugares(busqueda.strip()) if dentro_de_europa(l["lat"], l["lon"])]
     except Exception:
+        _log.warning("Falla el buscador de localidades", exc_info=True)
         st.warning("No se ha podido consultar el buscador de localidades.")
     else:
         if not lugares:
@@ -86,11 +91,13 @@ if punto["nombre"] is None:
     try:
         punto["nombre"] = get_nombre_lugar(punto["lat"], punto["lon"]) or ""
     except Exception:
+        _log.warning("Sin nombre para el punto %s, %s", punto["lat"], punto["lon"], exc_info=True)
         punto["nombre"] = ""
 if punto["tz"] is None:
     try:
         punto["tz"] = get_zona_horaria(punto["lat"], punto["lon"])
     except Exception:
+        _log.warning("Sin zona horaria para el punto %s, %s", punto["lat"], punto["lon"], exc_info=True)
         punto["tz"] = "Europe/Madrid"
 
 coordenadas = f"{punto['lat']:.3f}, {punto['lon']:.3f}"
