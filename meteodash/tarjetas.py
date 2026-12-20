@@ -323,33 +323,111 @@ def _lineas_texto(texto):
     return [linea for linea in lineas if linea and linea != "•"]
 
 
+def _periodo(inicio, fin, ahora):
+    """Intervalo de un aviso en palabras: «hasta hoy 07:59», «hoy 08:00–11:59», «mañana 12:00 – lun 21 06:00»."""
+
+    if inicio <= ahora:
+        return f"hasta {_momento(fin, ahora)}"
+    if inicio.date() == fin.date():
+        return f"{_momento(inicio, ahora)}–{fin:%H:%M}"
+    return f"{_momento(inicio, ahora)} – {_momento(fin, ahora)}"
+
+
+# Lo más que abarca la línea temporal de los avisos; lo que acaba después sigue con una flecha
+HORAS_LINEA_MAXIMO = 96
+
+
+def _eje_avisos(inicios, fines, ahora):
+    """(desde, hasta, paso, recortado) de la línea temporal: de la hora en punto actual al final del último aviso,
+    redondeado al paso de las marcas (6 h; 12 h si pasa de 3 días), con al menos 24 h y como mucho HORAS_LINEA_MAXIMO."""
+
+    desde = ahora.floor("h")
+    ultimo = max(max(fines), desde + pd.Timedelta(hours=24))
+    recortado = ultimo > desde + pd.Timedelta(hours=HORAS_LINEA_MAXIMO)
+    ultimo = min(ultimo, desde + pd.Timedelta(hours=HORAS_LINEA_MAXIMO))
+    paso = 6 if (ultimo - desde) <= pd.Timedelta(hours=72) else 12
+    # Fin en la siguiente marca, contada desde la medianoche local
+    medianoche = desde.normalize()
+    horas = -(-(ultimo - medianoche) // pd.Timedelta(hours=paso)) * paso
+    hasta = medianoche + pd.Timedelta(hours=horas)
+    return desde, hasta, paso, recortado
+
+
 def avisos_oficiales(lista, ahora):
-    """Avisos de Meteoalarm o del NWS (ver avisos.avisos_vigentes), con el intervalo en hora local."""
+    """Avisos de Meteoalarm o del NWS (ver avisos.avisos_vigentes) en una línea temporal: una fila por fenómeno, con
+    un tramo del color del nivel por aviso y, al tocar la fila, el detalle de cada uno con el intervalo en hora local."""
 
     if not lista:
         return False
 
-    html = ""
-    for aviso in lista:
-        nombre, color = NIVELES[aviso["nivel"]]
-        inicio, fin = aviso["inicio"].tz_convert(ahora.tz), aviso["fin"].tz_convert(ahora.tz)
-        if inicio <= ahora:
-            periodo = f"hasta {_momento(fin, ahora)}"
-        elif inicio.date() == fin.date():
-            periodo = f"{_momento(inicio, ahora)}–{fin:%H:%M}"
-        else:
-            periodo = f"{_momento(inicio, ahora)} – {_momento(fin, ahora)}"
-        fenomeno, emoji = TIPOS.get(aviso["tipo"], ("fenómenos adversos", "⚠️"))
-        # Todo en una línea: _html recorta cada línea y Markdown rompería el bloque con los saltos del texto
-        detalle = "<br>".join(escape(linea) for linea in _lineas_texto(aviso["descripcion"]))
-        detalle = (f'<details class="alert-detalle"><summary>Detalles</summary>{detalle}</details>'
-                   if detalle else "")
-        html += (f'<div class="alert-item alert-oficial" style="--aviso: {color};">'
-                 f'<span class="alert-emoji">{emoji}</span>'
-                 f'<span class="alert-text"><b>Aviso {nombre}</b> por {fenomeno}'
-                 f'<span class="alert-periodo">{periodo}</span>{detalle}</span></div>')
+    tz = ahora.tz
+    avisos = [{**aviso, "inicio": aviso["inicio"].tz_convert(tz), "fin": aviso["fin"].tz_convert(tz)} for aviso in lista]
+    desde, hasta, paso, recortado = _eje_avisos([a["inicio"] for a in avisos], [a["fin"] for a in avisos], ahora)
+    total = (hasta - desde) / pd.Timedelta(hours=1)
 
-    _html(f'<div class="alerts-container oficiales">{html}</div>')
+    def x(t):
+        return max(0.0, min(100.0, (t - desde) / pd.Timedelta(hours=1) / total * 100))
+
+    # Eje: medianoches con el nombre del día y marcas cada `paso` horas
+    marcas, lineas = "", ""
+    t = desde.normalize() + pd.Timedelta(hours=paso)
+    while t < hasta:
+        if t > desde:
+            pos = x(t)
+            if t.hour == 0:
+                texto = "mañana" if (t.normalize() - ahora.normalize()).days == 1 else dia_semana(t).lower()
+                marcas += f'<span class="tl-dia" style="left: {pos:.2f}%">{escape(texto)}</span>'
+                lineas += f'<span class="tl-medianoche" style="left: {pos:.2f}%"></span>'
+            elif 4 < pos < 96:
+                marcas += f'<span class="tl-hora" style="left: {pos:.2f}%">{t:%H}</span>'
+                lineas += f'<span class="tl-marca" style="left: {pos:.2f}%"></span>'
+        t += pd.Timedelta(hours=paso)
+    ahora_x = x(ahora)
+    lineas += f'<span class="tl-ahora" style="left: {ahora_x:.2f}%"></span>'
+    eje = f'<div class="tl-eje"><span class="tl-hora tl-ya" style="left: {ahora_x:.2f}%">ahora</span>{marcas}</div>'
+
+    # Una fila por fenómeno, en el orden de la lista (cronológico)
+    fenomenos = {}
+    for aviso in avisos:
+        fenomenos.setdefault(aviso["tipo"], []).append(aviso)
+
+    filas = ""
+    for tipo, suyos in fenomenos.items():
+        fenomeno, emoji = TIPOS.get(tipo, ("fenómenos adversos", "⚠️"))
+        tramos, detalles = "", ""
+        # Los de más nivel, encima
+        for aviso in sorted(suyos, key=lambda a: a["nivel"]):
+            color = NIVELES[aviso["nivel"]][1]
+            izquierda, derecha = x(aviso["inicio"]), x(aviso["fin"])
+            sigue = " tl-sigue" if recortado and aviso["fin"] > hasta else ""
+            tramos += (f'<span class="tl-tramo{sigue}" style="left: {izquierda:.2f}%; '
+                       f'width: {max(derecha - izquierda, 0.8):.2f}%; --aviso: {color}"></span>')
+        for aviso in suyos:
+            nombre, color = NIVELES[aviso["nivel"]]
+            # Todo en una línea: _html recorta cada línea y Markdown rompería el bloque con los saltos del texto
+            texto = "<br>".join(escape(linea) for linea in _lineas_texto(aviso["descripcion"]))
+            detalles += (f'<div class="tl-aviso" style="--aviso: {color}"><b>Aviso {nombre}</b> · '
+                         f'{_periodo(aviso["inicio"], aviso["fin"], ahora)}'
+                         + (f'<div class="tl-texto">{texto}</div>' if texto else "") + "</div>")
+        color_max = NIVELES[max(aviso["nivel"] for aviso in suyos)][1]
+        periodo = _periodo(min(a["inicio"] for a in suyos), max(a["fin"] for a in suyos), ahora)
+        cuantos = f" · {len(suyos)} avisos" if len(suyos) > 1 else ""
+        filas += (f'<details class="tl-fila" style="--aviso: {color_max}"><summary>'
+                  f'<span class="tl-titulo"><span class="tl-emoji">{emoji}</span>'
+                  f'<b>{fenomeno[0].upper() + fenomeno[1:]}</b>'
+                  f'<span class="tl-resumen">{periodo}{cuantos}</span></span>'
+                  f'<span class="tl-barra">{lineas}{tramos}</span></summary>'
+                  f'<div class="tl-detalles">{detalles}</div></details>')
+
+    # Lo peor que hay: el nivel más alto y, de sus avisos, el primero
+    peor = min(avisos, key=lambda a: (-a["nivel"], a["inicio"]))
+    nombre, color = NIVELES[peor["nivel"]]
+    fenomeno = TIPOS.get(peor["tipo"], ("fenómenos adversos", "⚠️"))[0]
+    cuando = "ahora" if peor["inicio"] <= ahora else f"desde {_momento(peor['inicio'], ahora)}"
+    titular = (f'<p class="tl-peor" style="--aviso: {color}"><b>Aviso {nombre}</b> por {fenomeno}, {cuando}'
+               f'<span class="tl-pista">Toca un fenómeno para ver sus avisos</span></p>')
+
+    _html(f'<div class="tl-avisos">{titular}{eje}{filas}</div>')
     return True
 
 
