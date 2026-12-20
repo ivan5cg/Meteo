@@ -566,18 +566,61 @@ a.pl-fila:hover {
     line-height: 1;
     margin-right: 12px;
 }
-.alert-detalle {
+/* Avisos oficiales en línea temporal (tarjetas.avisos_oficiales): una fila por fenómeno; al tocarla, sus avisos */
+.tl-avisos {
+    margin-bottom: 25px;
+    padding: 12px 14px 6px;
+    border-radius: 12px;
+    border: 1px solid rgba(42, 36, 31, 0.12);
+    background: #fffdf8;
+    color: #2a241f;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+}
+.tl-peor {
+    margin: 0 0 10px;
+    padding-left: 10px;
+    border-left: 4px solid var(--aviso);
+    font-size: 0.95rem;
+    line-height: 1.35;
+}
+.tl-peor b { color: color-mix(in srgb, var(--aviso) 80%, #2a241f); }
+.tl-pista { display: block; font-size: 0.75rem; opacity: 0.6; margin-top: 2px; }
+.tl-eje { position: relative; height: 18px; font-size: 0.7rem; color: #6b625a; }
+.tl-eje span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.tl-dia { font-weight: 700; color: #2a241f; }
+.tl-ya { transform: none !important; font-weight: 600; color: #2a241f; }
+.tl-fila { border-top: 1px solid rgba(42, 36, 31, 0.08); }
+.tl-fila summary { list-style: none; cursor: pointer; padding: 8px 0; }
+.tl-fila summary::-webkit-details-marker { display: none; }
+.tl-titulo { display: flex; align-items: baseline; gap: 6px; font-size: 0.88rem; margin-bottom: 6px; flex-wrap: wrap; }
+.tl-titulo::after { content: "▸"; margin-left: auto; opacity: 0.5; transition: transform 0.2s; }
+.tl-fila[open] .tl-titulo::after { transform: rotate(90deg); }
+.tl-emoji { font-size: 1.05rem; }
+.tl-resumen { font-size: 0.78rem; opacity: 0.7; }
+.tl-barra {
+    position: relative;
     display: block;
-    font-size: 0.82rem;
-    font-weight: 400;
-    margin-top: 6px;
-    line-height: 1.45;
+    height: 16px;
+    border-radius: 5px;
+    background: rgba(42, 36, 31, 0.06);
+    overflow: hidden;
 }
-.alert-detalle summary {
-    cursor: pointer;
-    font-size: 0.78rem;
-    opacity: 0.7;
+.tl-barra span { position: absolute; top: 0; bottom: 0; }
+.tl-tramo { background: var(--aviso); border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+/* Sigue más allá del final de la línea */
+.tl-sigue { border-radius: 3px 0 0 3px; -webkit-mask: linear-gradient(90deg, #000 85%, transparent); mask: linear-gradient(90deg, #000 85%, transparent); }
+.tl-marca { width: 1px; background: rgba(42, 36, 31, 0.12); }
+.tl-medianoche { width: 2px; margin-left: -1px; background: rgba(42, 36, 31, 0.35); z-index: 1; }
+.tl-ahora { width: 2px; background: #2a241f; z-index: 2; }
+.tl-detalles { padding: 2px 0 10px; display: flex; flex-direction: column; gap: 8px; }
+.tl-aviso {
+    font-size: 0.85rem;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border-left: 4px solid var(--aviso);
+    background: color-mix(in srgb, var(--aviso) 10%, #fffdf8);
 }
+.tl-texto { font-size: 0.8rem; line-height: 1.45; margin-top: 4px; overflow-wrap: anywhere; opacity: 0.85; }
 .alert-periodo {
     display: block;
     font-size: 0.8rem;
